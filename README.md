@@ -38,7 +38,13 @@ python3 -m venv ../picking-sky-stars-model/.venv
 
 과거 관측 자료로 모델을 확인할 때는 `--historical --date 2025-12-30`을 사용합니다. 이미 계산된 예측 CSV는 `--scores-csv <파일 경로>`로 변환할 수 있습니다. 검증 결과를 따로 보관하려면 `--output`에 다른 경로를 지정합니다.
 
-정적 배포에서는 예보를 생성한 뒤 `npm run build`로 만든 `dist/`를 게시합니다. 호스팅 환경에서 예보 파일만 갱신할 때는 새 결과를 사이트의 `data/index.json` 경로에 게시합니다.
+## GitHub Pages 배포
+
+웹 저장소의 **Settings → Pages → Source**를 **GitHub Actions**로 설정합니다. 배포 워크플로는 한국 시간 오전 7시 15분에 당일 예보를 생성한 뒤 웹을 빌드하여 같은 Pages 주소에 게시합니다. 예보 생성에 실패한 날에는 마지막 배포가 제공됩니다.
+
+웹 저장소의 **Settings → Secrets and variables → Actions**에 `KMA_KEY`와 `DATA_KEY`를 등록합니다. 모델의 저장소 경로와 고정 커밋은 `MODEL_REPOSITORY`, `MODEL_REVISION`으로 지정합니다. 모델 저장소 관리자가 공개 SSH 키를 읽기 전용 Deploy key로 등록하고, 대응하는 비공개 키를 웹 저장소의 `MODEL_REPO_DEPLOY_KEY`에 저장합니다.
+
+처음 배포할 때는 **Actions → 서울 밤하늘 예보 배포 → Run workflow**에서 예보 갱신 옵션을 해제해 저장소에 포함된 모델 예보를 먼저 게시할 수 있습니다. 관측 API와 모델 접근 권한을 설정한 뒤에는 예보 갱신 옵션을 선택하여 오늘 밤 결과를 생성하고 게시합니다.
 
 ## 화면 확인
 

@@ -1,0 +1,131 @@
+name: 서울 밤하늘 예보 배포
+
+on:
+  workflow_dispatch:
+    inputs:
+      refresh_forecast:
+        description: 오늘 관측 자료로 예보를 생성하고 배포
+        type: boolean
+        default: true
+  schedule:
+    - cron: '15 7 * * *'
+      timezone: Asia/Seoul
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: 예보 생성 및 웹 빌드
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      pages: read
+    steps:
+      - name: 웹 저장소 가져오기
+        uses: actions/checkout@v6
+        with:
+          path: picking-sky-stars
+          persist-credentials: false
+
+      - name: 관측 API 키 확인
+        if: github.event_name == 'schedule' || inputs.refresh_forecast
+        env:
+          KMA_KEY: ${{ secrets.KMA_KEY }}
+          DATA_KEY: ${{ secrets.DATA_KEY }}
+          MODEL_REPOSITORY: ${{ secrets.MODEL_REPOSITORY }}
+          MODEL_REVISION: ${{ secrets.MODEL_REVISION }}
+          MODEL_REPO_DEPLOY_KEY: ${{ secrets.MODEL_REPO_DEPLOY_KEY }}
+        run: |
+          if [[ -z "$KMA_KEY" || -z "$DATA_KEY" ]]; then
+            echo '::error::Actions Secrets에 KMA_KEY와 DATA_KEY를 등록해야 합니다.'
+            exit 1
+          fi
+          if [[ -z "$MODEL_REPOSITORY" || -z "$MODEL_REVISION" || -z "$MODEL_REPO_DEPLOY_KEY" ]]; then
+            echo '::error::비공개 모델 저장소의 경로, 커밋, 읽기 전용 키를 Actions Secrets에 등록해야 합니다.'
+            exit 1
+          fi
+
+      - name: 모델 저장소 가져오기
+        if: github.event_name == 'schedule' || inputs.refresh_forecast
+        uses: actions/checkout@v6
+        with:
+          repository: ${{ secrets.MODEL_REPOSITORY }}
+          ref: ${{ secrets.MODEL_REVISION }}
+          path: picking-sky-stars-model
+          ssh-key: ${{ secrets.MODEL_REPO_DEPLOY_KEY }}
+          persist-credentials: false
+          sparse-checkout: |
+            /requirements.txt
+            /export_forecast.py
+            /live_weather.py
+            /stargazing.py
+            /data/night_cloud.joblib
+            /data/sky_brightness.joblib
+            /data/stargazing_places.csv
+          sparse-checkout-cone-mode: false
+
+      - name: Python 설치
+        if: github.event_name == 'schedule' || inputs.refresh_forecast
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: picking-sky-stars-model/requirements.txt
+
+      - name: 오늘 밤 예보 생성
+        if: github.event_name == 'schedule' || inputs.refresh_forecast
+        env:
+          KMA_KEY: ${{ secrets.KMA_KEY }}
+          DATA_KEY: ${{ secrets.DATA_KEY }}
+          TF_CPP_MIN_LOG_LEVEL: '2'
+          KERAS_BACKEND: tensorflow
+        run: |
+          python -m pip install -r picking-sky-stars-model/requirements.txt
+          python picking-sky-stars-model/export_forecast.py --output picking-sky-stars/public/data/index.json
+
+      - name: GitHub Pages 정보 확인
+        id: pages
+        uses: actions/configure-pages@v5
+
+      - name: Node.js 설치
+        uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: picking-sky-stars/package-lock.json
+
+      - name: 사이트 빌드
+        working-directory: picking-sky-stars
+        env:
+          PAGES_BASE_PATH: ${{ steps.pages.outputs.base_path }}
+        run: |
+          npm ci
+          npm run lint
+          npm run build -- --base "${PAGES_BASE_PATH%/}/"
+
+      - name: 사이트 파일 업로드
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: picking-sky-stars/dist
+
+  deploy:
+    name: 제출용 사이트 게시
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - name: GitHub Pages에 게시
+        id: publish
+        uses: actions/deploy-pages@v4
