@@ -22,18 +22,21 @@ type SelectedLocation = Omit<RegionSelection, 'cell'> & { coordinates: LngLat }
 
 interface StarMapProps {
   forecast?: NightForecast
+  today: string
+  onVisibleForecastChange: (forecast: NightForecast | undefined) => void
   fetching: boolean
   failed: boolean
   empty: boolean
   onRetry: () => void
 }
 
-export function StarMap({ forecast, fetching, failed, empty, onRetry }: StarMapProps) {
+export function StarMap({ forecast, today, onVisibleForecastChange, fetching, failed, empty, onRetry }: StarMapProps) {
   const { container, map, unavailable } = useMap()
   const [location, setLocation] = useState<SelectedLocation | null>(null)
   const geolocation = useGeolocation(map, () => setLocation(null))
   const paintedForecast = useHeatmapLayer(map, forecast)
   const visibleForecast = forecast && (paintedForecast ?? forecast)
+  const pastForecast = visibleForecast?.kind === 'forecast' && visibleForecast.nightDate < today
   const selection = useMemo<RegionSelection | null>(() => {
     if (!visibleForecast || !location) return null
     const cell = findNearestCell(visibleForecast, location.coordinates)
@@ -44,6 +47,10 @@ export function StarMap({ forecast, fetching, failed, empty, onRetry }: StarMapP
   const initialLoading = !unavailable && !failed && !paintedForecast && (fetching || painting)
   const updating = !unavailable && !failed && (fetching || painting) && !initialLoading
   useRegionHighlight(map, selection)
+
+  useEffect(() => {
+    onVisibleForecastChange(visibleForecast)
+  }, [visibleForecast, onVisibleForecastChange])
 
   useEffect(() => {
     if (!map || !visibleForecast) return
@@ -99,7 +106,7 @@ export function StarMap({ forecast, fetching, failed, empty, onRetry }: StarMapP
       <div className="star-map" ref={container} />
       <p id="map-keyboard-help" className="visually-hidden">방향키로 이동한 뒤 Enter 키로 지도 가운데 지역을 선택할 수 있어요.</p>
       {unavailable && <p className="map-unavailable" role="alert">이 브라우저에서 지도를 표시할 수 없어요</p>}
-      <MapOverlayText />
+      <MapOverlayText pastForecast={pastForecast} />
       <Legend />
       <MapControls
         disabled={!map}

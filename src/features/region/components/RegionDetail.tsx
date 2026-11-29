@@ -57,12 +57,12 @@ export function RegionDetail({ selection, forecast, onClose }: RegionDetailProps
       </div>
       <div className="region-factors">
         <h3>점수에 반영된 조건</h3>
-        <FactorBar icon={Cloud} label="오늘 밤 하늘 상태" score={forecast.nightSkyScore} />
+        <FactorBar icon={Cloud} label="밤하늘 상태" score={forecast.nightSkyScore} />
         {cloudCover !== undefined && <p className="region-factors__note">서울 예상 평균 구름량 {cloudCover} / 10</p>}
         <FactorBar icon={Mountain} label="이 장소의 관측 조건" score={selection.cell.placeScore} />
       </div>
       <div className="region-panel__footer">
-        {forecast.nightDate && <p className="region-panel__date">{forecast.nightDate} 밤 예보</p>}
+        {forecast.nightDate && <p className="region-panel__date"><time dateTime={forecast.nightDate}>{forecast.nightDate}</time> 밤 예보</p>}
         <p>22:00~다음 날 02:00 · 오전 6시까지의 관측 자료 기준</p>
         <p>{forecast.kind === 'sample' ? '화면 시연용 샘플 예보예요.' : '실제 관측 환경은 예측과 다를 수 있어요.'}</p>
       </div>

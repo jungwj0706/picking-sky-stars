@@ -1,3 +1,4 @@
+import { getSeoulDate } from '../datetime/lib/formatDateTime'
 import type { ForecastCell, NightForecast } from './types'
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -17,18 +18,16 @@ function isCell(value: unknown): value is ForecastCell {
     isNumberIn(score, 0, 1) && isNumberIn(placeScore, 0, 1)
 }
 
-const seoulDate = new Intl.DateTimeFormat('en-CA', {
-  timeZone: 'Asia/Seoul',
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit',
-})
+function isNightDate(value: unknown): value is string {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
+  const date = new Date(`${value}T00:00:00Z`)
+  return Number.isFinite(date.getTime()) && date.toISOString().startsWith(value)
+}
 
 function isForecast(value: unknown): value is NightForecast {
   if (!isRecord(value)) return false
   const { kind, nightDate, gridSizeMeters, nightSkyScore, meanCloudCover, cells } = value
-  const hasNightDate = kind === 'forecast' && typeof nightDate === 'string' &&
-    /^\d{4}-\d{2}-\d{2}$/.test(nightDate)
+  const hasNightDate = kind === 'forecast' && isNightDate(nightDate)
   return (hasNightDate || (kind === 'sample' && nightDate === null)) &&
     isNumberIn(gridSizeMeters, 1, 3000) && isNumberIn(nightSkyScore, 0, 1) &&
     (meanCloudCover === undefined || isNumberIn(meanCloudCover, 0, 10)) &&
@@ -43,6 +42,6 @@ export async function fetchForecast(signal?: AbortSignal): Promise<NightForecast
 
   const result: unknown = await response.json()
   if (!isForecast(result)) throw new Error('예보 데이터 형식이 올바르지 않음')
-  if (result.kind === 'forecast' && result.nightDate !== seoulDate.format(new Date())) return null
+  if (result.kind === 'forecast' && result.nightDate > getSeoulDate()) return null
   return result.cells.length ? result : null
 }

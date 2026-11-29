@@ -2,7 +2,7 @@
 
 서울에서 오늘 밤 별 보기 좋은 곳을 찾는 웹 서비스입니다. 지도의 밝은 격자일수록 별을 보기 좋고, 격자를 선택하면 가시성 점수와 하늘 상태, 장소 조건을 볼 수 있습니다.
 
-현재 화면은 샘플 예보를 사용합니다. 예보 범위는 한국 시간 기준 오늘 22시부터 다음 날 02시까지이며, 날짜·시간대별 선택 없이 밤 전체 점수 하나를 보여줍니다.
+Python 모델은 오전 6시까지의 기상·미세먼지 관측 자료를 사용해 해당 날짜 22시부터 다음 날 02시까지의 가시성을 예측합니다. 웹은 서울 250m 격자별 밤 전체 점수를 보여줍니다. 오늘 예보가 준비되기 전에는 가장 최근에 생성한 예보와 해당 날짜를 표시합니다.
 
 ## 개발 환경에서 실행
 
@@ -19,6 +19,27 @@ npm run build
 npm run preview
 ```
 
+## 오늘 밤 예보 생성
+
+웹 저장소와 `picking-sky-stars-model` 저장소를 같은 상위 폴더에 둡니다. 웹 저장소의 `.env` 파일에 기상청 API허브 키 `KMA_KEY`와 공공데이터포털 키 `DATA_KEY`를 설정합니다. `DATA_KEY`로 에어코리아 관측 API에 접근할 수 있어야 합니다. 두 키는 Python 실행 환경에서 사용합니다.
+
+아래 명령은 웹 저장소에서 실행합니다. 처음에는 모델용 가상 환경을 만들고 의존성을 설치합니다.
+
+```sh
+python3 -m venv ../picking-sky-stars-model/.venv
+../picking-sky-stars-model/.venv/bin/python -m pip install -r ../picking-sky-stars-model/requirements.txt
+```
+
+오전 6시 관측 자료가 제공되면 아래 명령으로 해당 날짜의 예보를 갱신합니다. 완료 후 웹을 열거나 ‘예보 새로고침’을 누릅니다.
+
+```sh
+../picking-sky-stars-model/.venv/bin/python ../picking-sky-stars-model/export_forecast.py --output public/data/index.json
+```
+
+과거 관측 자료로 모델을 확인할 때는 `--historical --date 2025-12-30`을 사용합니다. 이미 계산된 예측 CSV는 `--scores-csv <파일 경로>`로 변환할 수 있습니다. 검증 결과를 따로 보관하려면 `--output`에 다른 경로를 지정합니다.
+
+정적 배포에서는 예보를 생성한 뒤 `npm run build`로 만든 `dist/`를 게시합니다. 호스팅 환경에서 예보 파일만 갱신할 때는 새 결과를 사이트의 `data/index.json` 경로에 게시합니다.
+
 ## 화면 확인
 
 - 1440×900에서 지도, 범례, 오른쪽 지역 상세를 확인합니다.
@@ -28,6 +49,6 @@ npm run preview
 
 ## 예보와 지도 데이터
 
-- 샘플 예보는 `public/data/index.json`에 있습니다. 실제 모델 결과를 전달할 때는 [예보 데이터 형식](docs/data-contract.md)을 사용합니다.
+- 기본으로 포함한 `public/data/index.json`은 모델 저장소의 2026년 11월 28일 예측 결과를 변환한 파일입니다. 필드와 갱신 규칙은 [예보 데이터 형식](docs/data-contract.md)에 있습니다.
 - 서울시 구·동 경계는 [southkorea/seoul-maps](https://github.com/southkorea/seoul-maps)의 통계청 SGIS 2013년 경계를 사용합니다. 표시용으로 속성을 정리하고 좌표 정밀도를 줄였습니다. 재배포 라이선스는 [지도 데이터 라이선스](public/geo/LICENSE.txt)에 있습니다.
 - 한강은 시안에 맞춰 단순화한 표시용 선입니다. 벡터 타일이나 별도 지도 API 없이 로컬 지도 데이터를 사용합니다.

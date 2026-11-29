@@ -145,19 +145,20 @@ h1, p { margin: 0; }
   :root { --header-height: 112px; --control-gutter: 17px; }
   .header {
     height: auto;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 19px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: 'logo info' 'time time';
+    gap: 19px 0;
     padding: calc(16px + var(--safe-top)) max(17px, var(--safe-right)) 0 max(18px, var(--safe-left));
     border: 0;
     background: transparent;
     pointer-events: none;
   }
   .header > * { pointer-events: auto; }
-  .logo { width: 163px; }
+  .logo { grid-area: logo; width: 163px; }
   .forecast-time {
-    order: 1;
-    margin-right: calc(100% - 218px);
+    grid-area: time;
+    justify-self: start;
     margin-left: clamp(0px, calc(11vw - 10px), 62px);
     min-height: 42px;
     padding-inline: 13px;
@@ -347,8 +348,7 @@ h1, p { margin: 0; }
 }
 
 @media (max-width: 719px) {
-  .header__info { width: 44px; height: 44px; }
-  .forecast-time { margin-right: max(0px, calc(100% - 265px)); }
+  .header__info { grid-area: info; width: 44px; height: 44px; }
   .region-panel {
     inset: auto 0 0;
     width: auto;
@@ -381,7 +381,7 @@ h1, p { margin: 0; }
 }
 
 @media (max-width: 370px) {
-  .forecast-time { margin-left: 0; margin-right: 0; }
+  .forecast-time { margin-left: 0; }
   .legend:not(.modal .legend) { left: 40px; right: 40px; }
   .factor { gap: 6px; }
   .factor__name { gap: 4px; }
