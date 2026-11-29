@@ -1,16 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
 import { Marker } from 'maplibre-gl'
-import type { GeoJSONSource, Map } from 'maplibre-gl'
-import type { LngLat } from '../../forecast/types'
-import { isInSeoul } from '../lib/seoulBounds'
+import type { Map } from 'maplibre-gl'
+import { findNearestCell } from '../../forecast/findNearestCell'
+import type { LngLat, NightForecast } from '../../forecast/types'
 
 const locationMessages = {
-  outside: '현재는 서울 지역만 지원해요',
+  outside: '현재 위치 주변에는 예보가 없어요',
   denied: '위치 권한이 꺼져 있어요. 브라우저 설정에서 허용해 주세요',
   unavailable: '현재 위치를 확인할 수 없어요. 잠시 후 다시 시도해 주세요',
 } as const
 
-export function useGeolocation(map: Map | null, onLocated: () => void) {
+export function useGeolocation(map: Map | null, forecast: NightForecast | undefined, onLocated: () => void) {
   const [locating, setLocating] = useState(false)
   const [message, setMessage] = useState<string>()
   const [coordinates, setCoordinates] = useState<LngLat>()
@@ -46,15 +46,11 @@ export function useGeolocation(map: Map | null, onLocated: () => void) {
     }
 
     navigator.geolocation.getCurrentPosition(
-      async ({ coords }) => {
+      ({ coords }) => {
         if (request.current !== current) return
+        const currentPosition: LngLat = [coords.longitude, coords.latitude]
         try {
-          const districts = await map.getSource<GeoJSONSource>('districts')?.getData()
-          if (request.current !== current) return
-          if (!districts) throw new Error('서울 경계 데이터 없음')
-
-          const currentPosition: LngLat = [coords.longitude, coords.latitude]
-          if (!isInSeoul(currentPosition, districts)) {
+          if (!forecast || !findNearestCell(forecast, currentPosition)) {
             setMessage(locationMessages.outside)
             return
           }
@@ -67,9 +63,9 @@ export function useGeolocation(map: Map | null, onLocated: () => void) {
             duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 500,
           })
         } catch {
-          if (request.current === current) setMessage(locationMessages.unavailable)
+          setMessage(locationMessages.unavailable)
         } finally {
-          if (request.current === current) finish()
+          finish()
         }
       },
       (error) => {

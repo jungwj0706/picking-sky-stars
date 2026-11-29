@@ -33,9 +33,9 @@ interface StarMapProps {
 export function StarMap({ forecast, today, onVisibleForecastChange, fetching, failed, empty, onRetry }: StarMapProps) {
   const { container, map, unavailable } = useMap()
   const [location, setLocation] = useState<SelectedLocation | null>(null)
-  const geolocation = useGeolocation(map, () => setLocation(null))
   const paintedForecast = useHeatmapLayer(map, forecast)
   const visibleForecast = forecast && (paintedForecast ?? forecast)
+  const geolocation = useGeolocation(map, visibleForecast, () => setLocation(null))
   const pastForecast = visibleForecast?.kind === 'forecast' && visibleForecast.nightDate < today
   const selection = useMemo<RegionSelection | null>(() => {
     if (!visibleForecast || !location) return null
@@ -59,12 +59,10 @@ export function StarMap({ forecast, today, onVisibleForecastChange, fetching, fa
     function selectAt(point: Point, coordinates: LngLat) {
       if (!map || !visibleForecast || !findNearestCell(visibleForecast, coordinates)) return
       const [district] = map.queryRenderedFeatures(point, { layers: ['city-fill'] })
-      if (!district) return
-      const neighborhoods = map.queryRenderedFeatures(point, { layers: ['neighborhood-hit'] })
-      const neighborhood = neighborhoods.find((feature) =>
-        String(feature.properties.id).startsWith(String(district.properties.id)))
+      const neighborhood = district && map.queryRenderedFeatures(point, { layers: ['neighborhood-hit'] })
+        .find((feature) => String(feature.properties.id).startsWith(String(district.properties.id)))
       setLocation({
-        name: neighborhood ? `${district.properties.name} ${neighborhood.properties.name}` : district.properties.name,
+        name: [district?.properties.name, neighborhood?.properties.name].filter(Boolean).join(' ') || '서울 인근',
         neighborhoodId: neighborhood?.properties.id,
         coordinates,
       })
@@ -116,7 +114,7 @@ export function StarMap({ forecast, today, onVisibleForecastChange, fetching, fa
         onZoomOut={() => map?.zoomOut()}
       />
       <small className="map-credit">
-        {visibleForecast?.kind === 'sample' ? '샘플 예보' : '서울 지역 예보'} · <a href="https://github.com/southkorea/seoul-maps" target="_blank" rel="noreferrer">지도 출처 SGIS</a>
+        {visibleForecast?.kind === 'sample' ? '샘플 예보' : '서울권 예보'} · <a href="https://github.com/southkorea/seoul-maps" target="_blank" rel="noreferrer">지도 출처 SGIS</a>
       </small>
       {selection && visibleForecast && <RegionDetail selection={selection} forecast={visibleForecast} onClose={closeDetail} />}
       {initialLoading && <InitialLoading />}
