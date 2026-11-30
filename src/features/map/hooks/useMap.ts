@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { Map, Marker, setWorkerUrl } from 'maplibre-gl'
+import { Map, setWorkerUrl } from 'maplibre-gl'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import { mapStyle } from '../lib/mapStyle'
-import { mapLabels, seoulBounds, seoulCenter } from '../lib/seoulBounds'
+import { seoulBounds, seoulCenter } from '../lib/seoulBounds'
 
 setWorkerUrl(workerUrl)
 
@@ -63,14 +63,6 @@ export function useMap() {
       setUnavailable(false)
     })
     instance.once('load', () => setMap(instance))
-    mapLabels.forEach(({ text, coordinates, prominent }) => {
-      const label = document.createElement('span')
-      label.className = prominent ? 'map-label map-label--prominent' : 'map-label'
-      label.textContent = text
-      label.setAttribute('aria-hidden', 'true')
-      new Marker({ element: label }).setLngLat(coordinates).addTo(instance)
-    })
-
     const refit = () => {
       instance.resize()
       fit()
